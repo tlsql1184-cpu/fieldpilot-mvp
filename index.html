@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldPilot — 현장 서류수집 AI 코파일럿</title>
+<meta name="description" content="FieldPilot turns a case file into a conflict-free route that respects opening hours, lunch breaks and document readiness — then turns the day's visits into a filed report.">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#intake" id="brandHome" aria-label="FieldPilot 홈">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="20" r="19" fill="#2563eb"/><path d="M20 8l4.2 11.8L20 32l-4.2-12.2L20 8z" fill="#fff"/><path d="M20 8l4.2 11.8h-8.4L20 8z" fill="#bfdbfe"/><circle cx="20" cy="19.8" r="2.4" fill="#2563eb"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>FieldPilot</strong>
+        <small>From case file to a conflict-free route — and back to a filed report.</small>
+      </span>
+    </a>
+    <nav class="steps" id="stepNav" aria-label="진행 단계">
+      <button type="button" class="step" data-nav="intake"><span>1</span>메모 정리</button>
+      <button type="button" class="step" data-nav="plan"><span>2</span>일정</button>
+      <button type="button" class="step" data-nav="live"><span>3</span>현장 재계획</button>
+      <button type="button" class="step" data-nav="report"><span>4</span>보고서</button>
+    </nav>
+    <div class="top-actions">
+      <button type="button" class="ghost-btn" id="btnLlm" title="LLM 추출 설정 (선택)">AI 설정</button>
+      <button type="button" class="ghost-btn" id="btnTextSize" title="큰 글자 모드">가+</button>
+      <button type="button" class="ghost-btn" id="btnReset" title="처음부터">초기화</button>
+    </div>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ================= STEP 1 · INTAKE ================= -->
+  <section class="view" id="view-intake" aria-labelledby="intakeTitle">
+    <div class="hero-row">
+      <div class="hero-copy">
+        <p class="eyebrow">STEP 1 · INTAKE</p>
+        <h1 id="intakeTitle">사건 메모를 붙여넣으면, <em>방문 과제</em>로 정리합니다</h1>
+        <p class="lede">메모·메일·팩스 내용을 그대로 붙여넣으세요. 개인정보는 분석 전에 자동 마스킹됩니다.
+          추출 결과는 신뢰도와 함께 표시되며, <strong>사람이 확인</strong>한 항목만 일정에 반영됩니다.</p>
+      </div>
+      <div class="sample-box">
+        <span class="chips-label">샘플 사건 메모 불러오기</span>
+        <div class="sample-chips">
+          <button type="button" class="chip" data-sample="A">7곳 하루 외근</button>
+          <button type="button" class="chip" data-sample="B">오후 4곳 + 내일 건</button>
+          <button type="button" class="chip" data-sample="C">급건 3곳</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="intake-grid">
+      <div class="panel memo-panel">
+        <div class="panel-head">
+          <h2>사건 메모</h2>
+          <span class="pill" id="enginePill">오프라인 규칙 엔진</span>
+        </div>
+        <textarea id="memoInput" spellcheck="false" aria-label="사건 메모 입력" placeholder="예) 1. 광주기독병원(남구 양림로 37) — 진료기록 사본 1부. 창구 09:00~17:00, 점심 12:30~13:30. 수수료 3,000원."></textarea>
+        <div class="memo-foot">
+          <div id="piiStatus" class="pii-status">PII 마스킹: 대기</div>
+          <div class="memo-btns">
+            <button type="button" class="ghost-btn" id="btnMaskPreview">마스킹 미리보기</button>
+            <button type="button" class="primary-btn" id="btnExtract">① 과제 추출 →</button>
+          </div>
+        </div>
+        <pre id="maskedPreview" class="masked-preview" hidden></pre>
+      </div>
+
+      <div class="panel tasks-panel">
+        <div class="panel-head">
+          <h2>추출된 방문 과제 <span id="taskCount" class="count-badge">0</span></h2>
+          <div class="head-btns">
+            <button type="button" class="ghost-btn" id="btnConfirmAll" disabled>모두 확인</button>
+          </div>
+        </div>
+        <div id="taskList" class="task-list">
+          <div class="empty-state">
+            <div class="empty-icon" aria-hidden="true">📝</div>
+            <p>왼쪽에 메모를 붙여넣고 <strong>과제 추출</strong>을 누르면<br>기관·서류·시간창·우선순위를 구조화합니다.</p>
+            <p class="empty-sub">또는 위의 <strong>샘플 사건 메모</strong>를 눌러 바로 시연해 보세요.</p>
+          </div>
+        </div>
+        <div class="tasks-foot">
+          <span id="confirmStatus" class="confirm-status">확인된 과제 0건</span>
+          <button type="button" class="primary-btn" id="btnGoPlan" disabled>② 일정 계산 →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 2 · PLAN ================= -->
+  <section class="view" id="view-plan" aria-labelledby="planTitle" hidden>
+    <div class="view-head">
+      <div>
+        <p class="eyebrow">STEP 2 · PLAN</p>
+        <h1 id="planTitle">시간창을 지키는 <em>충돌 없는 하루 동선</em></h1>
+      </div>
+      <div class="plan-controls panel slim">
+        <label for="startName">출발지</label>
+        <input id="startName" value="상무역 사무실" readonly>
+        <label for="departTime">출발 시각</label>
+        <input type="time" id="departTime" value="09:00">
+        <button type="button" class="primary-btn" id="btnReplan2">경로 다시 계산</button>
+      </div>
+    </div>
+
+    <div class="metrics" id="planMetrics"></div>
+
+    <div class="plan-grid">
+      <div class="panel map-panel">
+        <div class="panel-head">
+          <h2>오늘의 동선</h2>
+          <span class="map-legend">
+            <i class="lg planned"></i>예정
+            <i class="lg done"></i>완료
+            <i class="lg skipped"></i>미방문
+          </span>
+        </div>
+        <div id="planMap" class="map"></div>
+        <div id="planUnscheduled" class="unscheduled"></div>
+      </div>
+      <div class="panel timeline-panel">
+        <div class="panel-head">
+          <h2>타임라인</h2>
+          <span class="hint">각 순서에는 이유가 있습니다</span>
+        </div>
+        <div id="planTimeline" class="timeline"></div>
+        <div class="timeline-foot">
+          <button type="button" class="primary-btn" id="btnStartLive" disabled>③ 현장 모드 시작 →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 3 · LIVE RE-PLAN ================= -->
+  <section class="view" id="view-live" aria-labelledby="liveTitle" hidden>
+    <div class="view-head">
+      <div>
+        <p class="eyebrow">STEP 3 · LIVE RE-PLAN</p>
+        <h1 id="liveTitle">돌발 상황도 <em>원탭</em>으로 다시 짭니다</h1>
+      </div>
+      <div class="live-actions">
+        <button type="button" class="ghost-btn" id="btnUndoLive">↩ 직전 되돌리기</button>
+      </div>
+    </div>
+    <div class="live-grid">
+      <div class="panel live-map-panel">
+        <div class="panel-head">
+          <h2>실시간 동선</h2>
+          <span class="hint" id="liveSummaryHint"></span>
+        </div>
+        <div id="liveMap" class="map"></div>
+      </div>
+      <div class="panel live-panel">
+        <div id="liveCurrent"></div>
+        <div class="panel-head sub"><h2>남은 일정</h2></div>
+        <div id="liveUpcoming" class="timeline compact"></div>
+        <div class="panel-head sub"><h2>돌발 로그 &amp; 재계획 기록</h2></div>
+        <ol id="liveLog" class="event-log"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STEP 4 · REPORT ================= -->
+  <section class="view" id="view-report" aria-labelledby="reportTitle" hidden>
+    <div class="view-head no-print">
+      <div>
+        <p class="eyebrow">STEP 4 · REPORT</p>
+        <h1 id="reportTitle">그날의 방문을 <em>제출용 보고서</em>로</h1>
+      </div>
+      <div class="report-actions">
+        <button type="button" class="ghost-btn" id="btnRefreshReport">새로고침</button>
+        <button type="button" class="ghost-btn" id="btnCopyNarrative">문안 복사</button>
+        <button type="button" class="ghost-btn" id="btnExportJson">JSON 내보내기</button>
+        <button type="button" class="primary-btn" id="btnPrintPdf">PDF로 저장 / 인쇄</button>
+      </div>
+    </div>
+    <div id="reportRoot" class="report-sheet"></div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- LLM adapter settings (optional) -->
+<dialog id="llmDialog" class="dialog">
+  <form method="dialog" id="llmForm">
+    <h2>AI 추출 설정 <small>(선택)</small></h2>
+    <p class="dialog-note">기본값은 <strong>오프라인 규칙 엔진</strong>입니다. Gemini API 키를 입력하면
+      마스킹된 메모만 LLM으로 보내 구조화 추출을 시도하고, 실패하면 규칙 엔진으로 자동 대체합니다.
+      키는 이 기기(브라우저)에만 저장됩니다.</p>
+    <label class="dialog-check"><input type="checkbox" id="llmUse"> LLM 추출 사용</label>
+    <label>API 키 <input type="password" id="llmKey" autocomplete="off" placeholder="AIza…"></label>
+    <label>모델 <input type="text" id="llmModel" placeholder="gemini-2.0-flash"></label>
+    <div class="dialog-actions">
+      <button type="button" class="ghost-btn" id="llmCancel">취소</button>
+      <button type="button" class="primary-btn" id="llmSave">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/core.js"></script>
+<script src="js/samples.js"></script>
+<script src="js/llm-adapter.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FieldPilot — core tests</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:24px;background:#f8fafc;color:#0f172a}
+  h1{font-size:20px;margin:0 0 8px}
+  .summary{font-weight:700;margin:8px 0 16px}
+  .pass{color:#047857}.fail{color:#b91c1c}
+  li{margin:4px 0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  ul{list-style:none;padding:0}
+  pre{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font-size:12px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>FieldPilot · core.js test suite</h1>
+<div id="summary" class="summary">running…</div>
+<ul id="list"></ul>
+<details><summary>샘플 A 파싱 결과</summary><pre id="dump"></pre></details>
+<script src="../js/core.js"></script>
+<script src="../js/samples.js"></script>
+<script>
+(function () {
+  var C = window.FPCore, S = window.FP_SAMPLES;
+  var results = [];
+  function test(name, fn) {
+    try { fn(); results.push({ name: name, ok: true }); }
+    catch (e) { results.push({ name: name, ok: false, error: e && e.message ? e.message : String(e) }); }
+  }
+  function ok(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+  function eq(a, b, msg) { if (a !== b) throw new Error((msg || 'eq') + ': expected ' + JSON.stringify(b) + ', got ' + JSON.stringify(a)); }
+
+  var maskA = C.maskPII(S.A.text);
+  var parsedA = C.parseMemo(maskA.masked);
+
+  test('PII masking removes resident no., phone, account', function () {
+    ok(maskA.masked.indexOf('950101') === -1, 'resident number leaked');
+    ok(maskA.masked.indexOf('010-1234-5678') === -1, 'phone leaked');
+    ok(maskA.masked.indexOf('110-123-456789') === -1, 'account leaked');
+    eq(maskA.count, 3, 'mask count');
+    ok(maskA.masked.indexOf('[주민번호]') !== -1 && maskA.masked.indexOf('[계좌번호]') !== -1, 'placeholders');
+  });
+
+  test('Sample A parses 7 facilities', function () {
+    eq(parsedA.tasks.length, 7, 'task count');
+    eq(parsedA.tasks[0].facility, '광주기독병원');
+    eq(parsedA.tasks[3].facility, '서울휴병원');
+    eq(parsedA.tasks[6].facility, 'KS병원');
+    eq(parsedA.skipped.length, 0, 'no skipped lines');
+  });
+
+  test('Sample A: docs, hours, lunch, fee parsed', function () {
+    var t1 = parsedA.tasks[0];
+    ok(t1.documents.indexOf('진료기록 사본') !== -1, 't1 docs');
+    eq(t1.open, 540); eq(t1.close, 1020);
+    eq(t1.lunch[0], 750); eq(t1.lunch[1], 810);
+    eq(t1.fee, 3000);
+    var t2 = parsedA.tasks[1];
+    ok(t2.documents.indexOf('진료기록 사본') !== -1 && t2.documents.indexOf('영상 CD') !== -1, 't2 docs');
+    eq(t2.open, 510); eq(t2.close, 1050); eq(t2.lunch[1], 840);
+    eq(t2.fee, 4500);
+  });
+
+  test('Sample A: ready-from doc (소견서 14:00 이후)', function () {
+    var t4 = parsedA.tasks[3];
+    ok(t4.documents.indexOf('소견서') !== -1, '소견서 doc');
+    eq(t4.readyFrom, 840, 'readyFrom');
+    ok(t4.docReady && t4.docReady.doc === '소견서', 'docReady');
+    eq(t4.close, 1080); eq(t4.lunch[1], 810);
+  });
+
+  test('Sample A: last acceptance & priority', function () {
+    var t5 = parsedA.tasks[4];
+    eq(t5.lastStart, 1020, '김용욱 접수 마감');
+    eq(t5.close, 1050);
+    var t6 = parsedA.tasks[5];
+    eq(t6.lastStart, 1020, '보훈 접수 마감');
+    eq(t6.priority, 'high', '보훈 priority');
+    eq(t6.fee, 0);
+    var t7 = parsedA.tasks[6];
+    eq(t7.close, 1020, 'KS close 17:00');
+  });
+
+  test('Sample B: 내일 방문은 dayOffset=1, 서울휴 readyFrom=840', function () {
+    var p = C.parseMemo(C.maskPII(S.B.text).masked);
+    eq(p.tasks.length, 4);
+    eq(p.tasks[3].facility, '홍상훈신경과');
+    eq(p.tasks[3].dayOffset, 1);
+    eq(p.tasks[2].readyFrom, 840);
+    eq(p.tasks[1].lunch[0], 780);
+  });
+
+  test('Sample C: 점심 없음 and 12:00 close', function () {
+    var p = C.parseMemo(C.maskPII(S.C.text).masked);
+    eq(p.tasks.length, 3);
+    eq(p.tasks[0].close, 720);
+    ok(p.tasks[0].lunch === null, 'KS lunch null');
+    eq(p.tasks[1].priority, 'high');
+    eq(p.tasks[2].lunch[0], 720); eq(p.tasks[2].lunch[1], 840);
+  });
+
+  test('scheduleVisit respects lunch, readyFrom, lastStart, close', function () {
+    var t = { serviceMinutes: 20, open: 540, close: 1020, lunch: [750, 810], lastStart: null, readyFrom: null };
+    var a = C.scheduleVisit(t, 700);
+    ok(a.feasible && a.start === 700 && a.depart === 720, 'plain');
+    var b = C.scheduleVisit(t, 740); // 740+20 crosses 12:30 lunch
+    ok(b.feasible && b.start === 810 && b.waitReason === 'lunch', 'lunch crossing: ' + JSON.stringify(b));
+    var c = C.scheduleVisit(t, 760);
+    ok(c.feasible && c.start === 810, 'during lunch');
+    var d = C.scheduleVisit(t, 1005); // 1005+20 > 1020
+    ok(!d.feasible, 'close violated');
+    var e = C.scheduleVisit({ serviceMinutes: 20, open: 540, close: 1020, lunch: null, readyFrom: 840 }, 700);
+    ok(e.feasible && e.start === 840 && e.waitReason === 'ready', 'readyFrom wait');
+    var f = C.scheduleVisit({ serviceMinutes: 20, open: 540, close: 1050, lunch: null, lastStart: 1020 }, 1020);
+    ok(f.feasible, 'lastStart equality fine');
+    var g = C.scheduleVisit({ serviceMinutes: 20, open: 540, close: 1050, lunch: null, lastStart: 1020 }, 1030);
+    ok(!g.feasible && g.reason === 'lastStart', 'lastStart violation');
+  });
+
+  var planA = C.optimize(parsedA.tasks, C.START_DEFAULT, 540);
+
+  test('Sample A plan visits all 7 with zero window violations', function () {
+    eq(planA.visits.length, 7, 'visited count');
+    eq(planA.unscheduled.length, 0, 'unscheduled');
+    eq(planA.metrics.violations, 0);
+    var prevTime = 540;
+    planA.visits.forEach(function (v, i) {
+      var t = v.task;
+      ok(v.arrival >= prevTime, 'monotonic arrival #' + (i + 1));
+      ok(v.start >= v.arrival, 'start >= arrival');
+      ok(v.start >= t.open, 'not before open');
+      if (t.readyFrom != null) ok(v.start >= t.readyFrom, 'readyFrom respected at ' + v.facility + ': ' + C.fmt(v.start));
+      ok(v.depart <= t.close, 'depart within close');
+      if (t.lastStart != null) ok(v.start <= t.lastStart, 'start <= lastStart');
+      if (t.lunch) ok(v.depart <= t.lunch[0] || v.start >= t.lunch[1], 'no lunch overlap at ' + v.facility + ' (' + C.fmt(v.start) + '-' + C.fmt(v.depart) + ')');
+      ok(v.reason && v.reason.length > 0, 'reason exists');
+      prevTime = v.depart;
+    });
+    ok(planA.metrics.returnMin >= prevTime, 'return after last visit');
+  });
+
+  test('Sample A plan is fast (< 500 ms, 7! search)', function () {
+    ok(planA.metrics.planMs < 500, 'planMs=' + planA.metrics.planMs);
+  });
+
+  test('Sample A: 서울휴 (readyFrom 14:00) is placed after 14:00', function () {
+    var sh = planA.visits.filter(function (v) { return v.facility === '서울휴병원'; })[0];
+    ok(sh, '서울휴 scheduled');
+    ok(sh.start >= 840, '서울휴 start ' + C.fmt(sh.start));
+  });
+
+  test('Sample B: tomorrow task goes to unscheduled with alternatives', function () {
+    var p = C.parseMemo(C.maskPII(S.B.text).masked);
+    var pl = C.optimize(p.tasks, C.START_DEFAULT, 780);
+    ok(pl.visits.every(function (v) { return v.facility !== '홍상훈신경과'; }), 'tomorrow excluded from today');
+    var u = pl.unscheduled.filter(function (x) { return x.task.facility === '홍상훈신경과'; })[0];
+    ok(u && u.code === 'tomorrow' && u.suggestions.length >= 1, 'tomorrow suggestion');
+  });
+
+  test('Infeasible task is reported with suggestions (not silently dropped)', function () {
+    var mk = function (id, close) { return { id: id, facility: '테스트병원' + id, address: '', lat: 35.15, lng: 126.85, documents: ['진료기록 사본'], serviceMinutes: 20, open: 540, close: close, lunch: null, lastStart: null, readyFrom: null, dayOffset: 0, priority: 'normal' }; };
+    var res = C.optimize([mk('a', 600), mk('b', 1020)], C.START_DEFAULT, 595);
+    ok(res.visits.length <= 2);
+    ok(res.unscheduled.length >= 0);
+    // 하나는 12:00 전에 갈 수 없게 만든다
+    var late = C.optimize([mk('c', 560)], C.START_DEFAULT, 540);
+    eq(late.visits.length, 0);
+    eq(late.unscheduled.length, 1);
+    ok(late.unscheduled[0].suggestions.length >= 2);
+  });
+
+  test('replanRemaining starts at current location & returns to office', function () {
+    var p = C.parseMemo(C.maskPII(S.A.text).masked);
+    var loc = { name: '광주기독병원', lat: 35.1350, lng: 126.9120 };
+    var rest = p.tasks.slice(1);
+    var res = C.replanRemaining(rest, loc, 600, C.START_DEFAULT);
+    ok(res.visits.length >= 1, 'replanned visits');
+    res.visits.forEach(function (v) {
+      ok(v.arrival >= 600, 'after now');
+      ok(v.depart <= v.task.close, 'window kept');
+    });
+    ok(res.metrics.returnMin > res.visits[res.visits.length - 1].depart, 'returns to office after last');
+  });
+
+  test('applyQueueDelay detects infeasible delay and computes feasible delay', function () {
+    var t = { serviceMinutes: 20, open: 540, close: 670, lunch: null, lastStart: null, readyFrom: null };
+    var visit = { task: t, arrival: 640, start: 640, depart: 660 };
+    var r = C.applyQueueDelay(visit, 20); // arrive 660 -> depart 680 > 670
+    ok(!r.feasible, 'delay past close should be infeasible');
+    var t2 = { serviceMinutes: 20, open: 540, close: 700, lunch: null, lastStart: null, readyFrom: null };
+    var v2 = { task: t2, arrival: 600, start: 600, depart: 620 };
+    var r2 = C.applyQueueDelay(v2, 20);
+    ok(r2.feasible && r2.start === 620 && r2.depart === 640 && r2.addedMin === 20, 'feasible delay: ' + JSON.stringify(r2));
+  });
+
+  test('buildReport aggregates visits, fees, missing docs, next actions', function () {
+    var st = {
+      visits: JSON.parse(JSON.stringify(planA.visits)),
+      unscheduled: planA.unscheduled,
+      metrics: planA.metrics,
+      events: [],
+      meta: { caseRef: S.A.caseRef, dateLabel: '2026-12-31 (목)' }
+    };
+    st.visits[0].status = 'done';
+    st.visits[0].docsCollected = [true];
+    st.visits[1].status = 'done';
+    st.visits[1].docsCollected = [false];
+    st.visits[2].status = 'skipped';
+    st.visits[2].note = '창구 닫힘';
+    st.visits[2].disruption = { type: 'closed', label: '창구 닫힘' };
+    var rep = C.buildReport(st);
+    eq(rep.summary.doneCount, 2);
+    eq(rep.summary.skippedCount, 1);
+    eq(rep.summary.plannedCount, 4);
+    eq(rep.summary.docsCollected, 1);
+    eq(rep.summary.docsMissing, 1);
+    ok(rep.summary.feesTotal > 0, 'fees');
+    ok(rep.nextActions.length >= 2, 'next actions');
+    ok(rep.narrative.indexOf('방문 완료 2곳') !== -1, 'narrative');
+  });
+
+  var pass = results.filter(function (r) { return r.ok; }).length;
+  document.getElementById('summary').innerHTML = '<span class="' + (pass === results.length ? 'pass' : 'fail') + '">' + pass + ' / ' + results.length + ' passed</span>';
+  var ul = document.getElementById('list');
+  results.forEach(function (r) {
+    var li = document.createElement('li');
+    li.className = r.ok ? 'pass' : 'fail';
+    li.textContent = (r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.error);
+    ul.appendChild(li);
+  });
+  document.getElementById('dump').textContent = JSON.stringify(planA.visits.map(function (v) {
+    return { n: v.order, fac: v.facility, arrive: C.fmt(v.arrival), start: C.fmt(v.start), depart: C.fmt(v.depart), wait: v.waitMin, travel: v.travelMin, reason: v.reason };
+  }).concat([{ return: C.fmt(planA.metrics.returnMin), span: C.fmtDur(planA.metrics.totalSpanMin), km: planA.metrics.totalKm, ms: planA.metrics.planMs, nodes: planA.nodes }]), null, 2);
+  window.__TEST_RESULTS = { pass: pass, total: results.length, results: results, planA: planA };
+})();
+</script>
+</body>
+</html>

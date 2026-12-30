@@ -1,0 +1,13 @@
+{
+  "name": "FieldPilot — field document-run copilot",
+  "short_name": "FieldPilot",
+  "description": "Turns a case file into a conflict-free route that respects opening hours, lunch breaks and document readiness — then turns the day's visits into a filed report.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#0b1220",
+  "lang": "ko",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

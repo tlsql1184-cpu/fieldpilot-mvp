@@ -1,0 +1,219 @@
+{
+  "app": "FieldPilot",
+  "version": "0.1.0-mvp",
+  "generatedAt": "2026-12-30T06:49:49.486Z",
+  "meta": {
+    "caseRef": "사건 2026-12-31 · 광주 병원 진료기록 사본 수집",
+    "dateLabel": "2026-12-31 (목)",
+    "start": "상무역 사무실",
+    "depart": "09:00",
+    "returnEstimate": "14:25",
+    "engine": "offline-rule-engine",
+    "piiMasked": 3,
+    "piiHits": {
+      "주민등록번호": 1,
+      "휴대폰": 1,
+      "계좌번호": 1
+    }
+  },
+  "metrics": {
+    "departMin": 540,
+    "stops": 7,
+    "candidates": 7,
+    "returnMin": 865,
+    "totalSpanMin": 325,
+    "totalWaitMin": 58,
+    "totalTravelMin": 117,
+    "totalKm": 37,
+    "returnFromLastMin": 5,
+    "violations": 0,
+    "planMs": 24.6
+  },
+  "report": {
+    "summary": {
+      "doneCount": 6,
+      "skippedCount": 1,
+      "plannedCount": 0,
+      "totalVisits": 7,
+      "docsCollected": 7,
+      "docsMissing": 0,
+      "feesTotal": 14000,
+      "events": 7,
+      "totalKm": 37,
+      "totalSpanMin": 325,
+      "departMin": 540,
+      "returnMin": 865
+    },
+    "rows": [
+      {
+        "seq": 1,
+        "facility": "김용욱정형외과",
+        "address": "광주 남구 입하길 12-1",
+        "arrival": "09:17",
+        "departure": "09:37",
+        "status": "done",
+        "collected": [
+          "진료기록 사본"
+        ],
+        "missing": [],
+        "fee": 2000,
+        "note": "",
+        "reason": "출발지에서 이동 17분 — 첫 방문 09:17 처리 시작",
+        "replanned": false
+      },
+      {
+        "seq": 2,
+        "facility": "광주기독병원",
+        "address": "광주 남구 양림로 37",
+        "arrival": "09:48",
+        "departure": "10:28",
+        "status": "done",
+        "collected": [
+          "진료기록 사본"
+        ],
+        "missing": [],
+        "fee": 3000,
+        "note": "",
+        "reason": "창구 마감 17:00 · 점심 12:30 마감 → 남은 곳 중 가장 빠른 마감",
+        "replanned": false
+      },
+      {
+        "seq": 3,
+        "facility": "전남대학교병원",
+        "address": "광주 동구 제봉로 42",
+        "arrival": "10:34",
+        "departure": "10:54",
+        "status": "skipped",
+        "collected": [],
+        "missing": [],
+        "fee": null,
+        "note": "창구 닫힘",
+        "reason": "현장 확인 결과 창구 닫힘 → 일정 제외",
+        "replanned": true
+      },
+      {
+        "seq": 4,
+        "facility": "조선대학교병원",
+        "address": "광주 동구 필문대로 365",
+        "arrival": "10:50",
+        "departure": "11:10",
+        "status": "done",
+        "collected": [
+          "진료기록 사본"
+        ],
+        "missing": [],
+        "fee": 3000,
+        "note": "",
+        "reason": "창구 마감 17:00 · 점심 12:30 마감 → 남은 곳 중 가장 빠른 마감",
+        "replanned": true
+      },
+      {
+        "seq": 5,
+        "facility": "광주보훈병원",
+        "address": "광주 광산구 첨단월봉로 99",
+        "arrival": "11:51",
+        "departure": "12:11",
+        "status": "done",
+        "collected": [
+          "진료기록 사본"
+        ],
+        "missing": [],
+        "fee": 0,
+        "note": "",
+        "reason": "우선 처리 지정된 기관 → 먼저 방문",
+        "replanned": true
+      },
+      {
+        "seq": 6,
+        "facility": "KS병원",
+        "address": "광주 서구",
+        "arrival": "12:36",
+        "departure": "13:50",
+        "status": "done",
+        "collected": [
+          "진료기록 사본"
+        ],
+        "missing": [],
+        "fee": 3000,
+        "note": "",
+        "reason": "점심 12:30~13:30 회피 → 13:30부터 처리",
+        "replanned": true
+      },
+      {
+        "seq": 7,
+        "facility": "서울휴병원",
+        "address": "광주 서구 운천로 207",
+        "arrival": "13:56",
+        "departure": "14:20",
+        "status": "done",
+        "collected": [
+          "진료기록 사본",
+          "소견서"
+        ],
+        "missing": [],
+        "fee": 3000,
+        "note": "",
+        "reason": "소견서 14:00 이후 발급 가능 → 14:00부터 처리 (대기 4분)",
+        "replanned": true
+      }
+    ],
+    "unscheduled": [
+      {
+        "facility": "전남대학교병원",
+        "reason": "창구 닫힘 — 당일 처리 불가",
+        "suggestions": [
+          "내일 08:30 개점 직후 재방문",
+          "전화로 당일 다른 창구·발급 시간 확인"
+        ]
+      }
+    ],
+    "nextActions": [
+      "전남대학교병원: 창구 닫힘 → 내일 08:30 개점 직후 재방문"
+    ],
+    "narrative": "[현장 방문 보고서] 2026-12-31 (목) — 사건 2026-12-31 · 광주 병원 진료기록 사본 수집\n· 방문 완료 6곳 / 미방문 1곳 / 예정 0곳 (전체 7곳)\n1. 09:17~09:37 김용욱정형외과 — 진료기록 사본 (수수료 2,000원)\n2. 09:48~10:28 광주기독병원 — 진료기록 사본 (수수료 3,000원)\n3. 전남대학교병원 — 미방문 (창구 닫힘)\n4. 10:50~11:10 조선대학교병원 — 진료기록 사본 (수수료 3,000원)\n5. 11:51~12:11 광주보훈병원 — 진료기록 사본 (수수료 0원)\n6. 12:36~13:50 KS병원 — 진료기록 사본 (수수료 3,000원)\n7. 13:56~14:20 서울휴병원 — 진료기록 사본, 소견서 (수수료 3,000원)\n· 일정 제외: 전남대학교병원 — 창구 닫힘 — 당일 처리 불가 → 내일 08:30 개점 직후 재방문\n· 수수료 합계: 14,000원\n· 다음 할 일: 전남대학교병원: 창구 닫힘 → 내일 08:30 개점 직후 재방문"
+  },
+  "events": [
+    {
+      "time": 577,
+      "type": "done",
+      "typeLabel": "완료",
+      "text": "김용욱정형외과 — 진료기록 사본 (수수료 2,000원)"
+    },
+    {
+      "time": 608,
+      "type": "delay",
+      "typeLabel": "대기",
+      "text": "광주기독병원 — 대기 20분 추가 → 10:08 처리 완료 (+20분) · 남은 일정 재계산"
+    },
+    {
+      "time": 644,
+      "type": "alert",
+      "typeLabel": "돌발",
+      "text": "전남대학교병원 — 창구 닫힘 확인(10분 소요) → 일정 제외 · 남은 일정 재계산"
+    },
+    {
+      "time": 670,
+      "type": "done",
+      "typeLabel": "완료",
+      "text": "조선대학교병원 — 진료기록 사본 (수수료 3,000원)"
+    },
+    {
+      "time": 731,
+      "type": "done",
+      "typeLabel": "완료",
+      "text": "광주보훈병원 — 진료기록 사본"
+    },
+    {
+      "time": 830,
+      "type": "done",
+      "typeLabel": "완료",
+      "text": "KS병원 — 진료기록 사본 (수수료 3,000원)"
+    },
+    {
+      "time": 860,
+      "type": "done",
+      "typeLabel": "완료",
+      "text": "서울휴병원 — 진료기록 사본, 소견서 (수수료 3,000원)"
+    }
+  ]
+}
