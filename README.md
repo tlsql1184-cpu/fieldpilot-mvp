@@ -12,6 +12,8 @@ closed or a queue is long, and turns the day's visits into a report ready to fil
 > Author: 신비 (solo, Gwangju, Republic of Korea)
 > This repository is the working prototype behind the submission — not a mock-up.
 
+**Live demo:** https://tlsql1184-cpu.github.io/fieldpilot-mvp/ · **Demo video (79 s, captioned):** https://youtu.be/_Zj9ETyN5fg · **Devpost:** BeyondTomorrow Summit Chapter 02
+
 ---
 
 ## 1. Try it in 30 seconds
